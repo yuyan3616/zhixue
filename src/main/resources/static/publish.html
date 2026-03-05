@@ -1,0 +1,878 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>知光发布系统 - 渐进式发布</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css" rel="stylesheet">
+    <style>
+        :root {
+            --primary-color: #4f46e5;
+            --secondary-color: #818cf8;
+            --success-color: #10b981;
+            --bg-gradient: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        }
+
+        body {
+            background: var(--bg-gradient);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .publish-container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        .main-card {
+            background: white;
+            border-radius: 16px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.2);
+            overflow: hidden;
+        }
+
+        .step-indicator {
+            display: flex;
+            justify-content: space-between;
+            padding: 30px 40px;
+            background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%);
+            border-bottom: 1px solid #e2e8f0;
+        }
+
+        .step-item {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            position: relative;
+        }
+
+        .step-item:not(:last-child)::after {
+            content: '';
+            position: absolute;
+            right: -60px;
+            top: 50%;
+            width: 60px;
+            height: 2px;
+            background: #cbd5e1;
+        }
+
+        .step-item.completed:not(:last-child)::after {
+            background: var(--success-color);
+        }
+
+        .step-circle {
+            width: 36px;
+            height: 36px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 600;
+            font-size: 14px;
+            background: #e2e8f0;
+            color: #64748b;
+            transition: all 0.3s ease;
+        }
+
+        .step-item.active .step-circle {
+            background: var(--primary-color);
+            color: white;
+            box-shadow: 0 4px 12px rgba(79, 70, 229, 0.4);
+        }
+
+        .step-item.completed .step-circle {
+            background: var(--success-color);
+            color: white;
+        }
+
+        .step-label {
+            font-size: 14px;
+            color: #64748b;
+            font-weight: 500;
+        }
+
+        .step-item.active .step-label,
+        .step-item.completed .step-label {
+            color: #1e293b;
+        }
+
+        .content-area {
+            padding: 40px;
+        }
+
+        .section-title {
+            font-size: 18px;
+            font-weight: 600;
+            color: #1e293b;
+            margin-bottom: 20px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .upload-zone {
+            border: 2px dashed #cbd5e1;
+            border-radius: 12px;
+            padding: 40px;
+            text-align: center;
+            transition: all 0.3s ease;
+            cursor: pointer;
+            background: #f8fafc;
+        }
+
+        .upload-zone:hover {
+            border-color: var(--primary-color);
+            background: #f0f1ff;
+        }
+
+        .upload-zone.dragover {
+            border-color: var(--primary-color);
+            background: #e0e7ff;
+            transform: scale(1.02);
+        }
+
+        .upload-icon {
+            font-size: 48px;
+            color: var(--primary-color);
+            margin-bottom: 16px;
+        }
+
+        .file-list {
+            margin-top: 20px;
+        }
+
+        .file-item {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 12px 16px;
+            background: #f8fafc;
+            border-radius: 8px;
+            margin-bottom: 10px;
+            transition: all 0.3s ease;
+        }
+
+        .file-item:hover {
+            background: #f1f5f9;
+            transform: translateX(4px);
+        }
+
+        .file-icon {
+            width: 40px;
+            height: 40px;
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 20px;
+        }
+
+        .file-icon.image { background: #dbeafe; color: #3b82f6; }
+        .file-icon.video { background: #fce7f3; color: #ec4899; }
+        .file-icon.markdown { background: #fef3c7; color: #f59e0b; }
+
+        .file-info {
+            flex: 1;
+        }
+
+        .file-name {
+            font-weight: 500;
+            color: #1e293b;
+            font-size: 14px;
+        }
+
+        .file-size {
+            font-size: 12px;
+            color: #94a3b8;
+        }
+
+        .file-progress {
+            width: 100px;
+            height: 6px;
+            background: #e2e8f0;
+            border-radius: 3px;
+            overflow: hidden;
+            margin-top: 6px;
+        }
+
+        .file-progress-bar {
+            height: 100%;
+            background: linear-gradient(90deg, var(--primary-color), var(--secondary-color));
+            border-radius: 3px;
+            transition: width 0.3s ease;
+        }
+
+        .file-status {
+            font-size: 12px;
+            padding: 4px 10px;
+            border-radius: 20px;
+        }
+
+        .file-status.pending { background: #fef3c7; color: #d97706; }
+        .file-status.uploading { background: #dbeafe; color: #2563eb; }
+        .file-status.success { background: #d1fae5; color: #059669; }
+        .file-status.error { background: #fee2e2; color: #dc2626; }
+
+        .editor-area {
+            margin-top: 30px;
+        }
+
+        .editor-toolbar {
+            display: flex;
+            gap: 8px;
+            padding: 12px;
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            border-bottom: none;
+            border-radius: 8px 8px 0 0;
+        }
+
+        .toolbar-btn {
+            width: 36px;
+            height: 36px;
+            border: none;
+            background: white;
+            border-radius: 6px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            color: #64748b;
+            transition: all 0.2s ease;
+            border: 1px solid #e2e8f0;
+        }
+
+        .toolbar-btn:hover {
+            background: var(--primary-color);
+            color: white;
+            border-color: var(--primary-color);
+        }
+
+        .editor-textarea {
+            width: 100%;
+            min-height: 300px;
+            padding: 16px;
+            border: 1px solid #e2e8f0;
+            border-radius: 0 0 8px 8px;
+            font-family: 'Monaco', 'Menlo', monospace;
+            font-size: 14px;
+            line-height: 1.6;
+            resize: vertical;
+            outline: none;
+        }
+
+        .editor-textarea:focus {
+            border-color: var(--primary-color);
+            box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.1);
+        }
+
+        .ai-summary-box {
+            background: linear-gradient(135deg, #f0f9ff 0%, #e0f2fe 100%);
+            border: 1px solid #bae6fd;
+            border-radius: 12px;
+            padding: 20px;
+            margin-top: 20px;
+        }
+
+        .ai-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 16px;
+        }
+
+        .ai-title {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-weight: 600;
+            color: #0369a1;
+        }
+
+        .ai-icon {
+            width: 32px;
+            height: 32px;
+            background: linear-gradient(135deg, #0ea5e9, #0284c7);
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+        }
+
+        .generate-btn {
+            background: linear-gradient(135deg, #0ea5e9, #0284c7);
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 8px;
+            font-weight: 500;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            transition: all 0.3s ease;
+        }
+
+        .generate-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(14, 165, 233, 0.4);
+        }
+
+        .generate-btn:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .summary-content {
+            background: white;
+            border-radius: 8px;
+            padding: 16px;
+            color: #475569;
+            line-height: 1.8;
+            min-height: 80px;
+        }
+
+        .summary-placeholder {
+            color: #94a3b8;
+            font-style: italic;
+        }
+
+        .action-buttons {
+            display: flex;
+            justify-content: flex-end;
+            gap: 16px;
+            margin-top: 40px;
+            padding-top: 30px;
+            border-top: 1px solid #e2e8f0;
+        }
+
+        .btn-publish {
+            background: linear-gradient(135deg, var(--primary-color), #6366f1);
+            color: white;
+            border: none;
+            padding: 14px 32px;
+            border-radius: 10px;
+            font-weight: 600;
+            font-size: 16px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            transition: all 0.3s ease;
+        }
+
+        .btn-publish:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 8px 20px rgba(79, 70, 229, 0.4);
+        }
+
+        .btn-save-draft {
+            background: white;
+            color: #64748b;
+            border: 2px solid #e2e8f0;
+            padding: 12px 28px;
+            border-radius: 10px;
+            font-weight: 600;
+            font-size: 16px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .btn-save-draft:hover {
+            border-color: var(--primary-color);
+            color: var(--primary-color);
+        }
+
+        .presigned-url-box {
+            background: #f0fdf4;
+            border: 1px solid #bbf7d0;
+            border-radius: 8px;
+            padding: 12px;
+            margin-top: 12px;
+            display: none;
+        }
+
+        .presigned-url-box.show {
+            display: block;
+        }
+
+        .url-label {
+            font-size: 12px;
+            color: #166534;
+            margin-bottom: 6px;
+            font-weight: 500;
+        }
+
+        .url-value {
+            font-family: monospace;
+            font-size: 12px;
+            color: #15803d;
+            word-break: break-all;
+            background: white;
+            padding: 8px;
+            border-radius: 4px;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+
+        .uploading .bi-cloud-arrow-up {
+            animation: pulse 1.5s infinite;
+        }
+
+        @keyframes slideIn {
+            from {
+                opacity: 0;
+                transform: translateY(-10px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .file-item {
+            animation: slideIn 0.3s ease;
+        }
+
+        .step-content {
+            display: none;
+        }
+
+        .step-content.active {
+            display: block;
+        }
+    </style>
+</head>
+<body>
+<div class="publish-container">
+    <div class="main-card">
+        <div class="step-indicator">
+            <div class="step-item active" data-step="1">
+                <div class="step-circle">1</div>
+                <span class="step-label">上传资源</span>
+            </div>
+            <div class="step-item" data-step="2">
+                <div class="step-circle">2</div>
+                <span class="step-label">编辑内容</span>
+            </div>
+            <div class="step-item" data-step="3">
+                <div class="step-circle">3</div>
+                <span class="step-label">AI 摘要</span>
+            </div>
+            <div class="step-item" data-step="4">
+                <div class="step-circle">4</div>
+                <span class="step-label">发布确认</span>
+            </div>
+        </div>
+
+        <div class="content-area">
+            <div class="step-content active" id="step1">
+                <div class="section-title">
+                    <i class="bi bi-cloud-upload"></i>
+                    上传图片、视频或 Markdown 文档
+                </div>
+                <div class="upload-zone" id="uploadZone">
+                    <div class="upload-icon">
+                        <i class="bi bi-images"></i>
+                    </div>
+                    <h5>拖拽文件到此处或点击上传</h5>
+                    <p class="text-muted mb-0">支持 JPG、PNG、GIF、MP4、MOV、MD 文件</p>
+                    <p class="text-muted small mt-2">文件将直接上传至 OSS，节省服务器带宽</p>
+                </div>
+                <input type="file" id="fileInput" multiple accept="image/*,video/*,.md,.markdown" style="display: none;">
+
+                <div class="file-list" id="fileList"></div>
+            </div>
+
+            <div class="step-content" id="step2">
+                <div class="section-title">
+                    <i class="bi bi-pencil-square"></i>
+                    编辑文章内容
+                </div>
+                <div class="mb-3">
+                    <label class="form-label fw-semibold">文章标题</label>
+                    <input type="text" class="form-control" id="articleTitle" placeholder="请输入文章标题...">
+                </div>
+                <div class="editor-area">
+                    <div class="editor-toolbar">
+                        <button class="toolbar-btn" title="加粗"><i class="bi bi-type-bold"></i></button>
+                        <button class="toolbar-btn" title="斜体"><i class="bi bi-type-italic"></i></button>
+                        <button class="toolbar-btn" title="标题"><i class="bi bi-type-h1"></i></button>
+                        <button class="toolbar-btn" title="链接"><i class="bi bi-link-45deg"></i></button>
+                        <button class="toolbar-btn" title="图片"><i class="bi bi-image"></i></button>
+                        <button class="toolbar-btn" title="代码"><i class="bi bi-code-slash"></i></button>
+                        <button class="toolbar-btn" title="列表"><i class="bi bi-list-ul"></i></button>
+                        <button class="toolbar-btn" title="引用"><i class="bi bi-quote"></i></button>
+                    </div>
+                    <textarea class="editor-textarea" id="editorContent" placeholder="开始编写你的文章...&#10;&#10;支持 Markdown 语法"></textarea>
+                </div>
+            </div>
+
+            <div class="step-content" id="step3">
+                <div class="section-title">
+                    <i class="bi bi-stars"></i>
+                    AI 智能摘要
+                </div>
+                <div class="ai-summary-box">
+                    <div class="ai-header">
+                        <div class="ai-title">
+                            <div class="ai-icon">
+                                <i class="bi bi-robot"></i>
+                            </div>
+                            <span>DeepSeek AI 摘要生成</span>
+                        </div>
+                        <button class="generate-btn" id="generateSummary" onclick="generateAISummary()">
+                            <i class="bi bi-magic"></i>
+                            一键生成摘要
+                        </button>
+                    </div>
+                    <div class="summary-content" id="summaryContent">
+                        <span class="summary-placeholder">点击上方按钮，AI 将根据文章内容自动生成摘要...</span>
+                    </div>
+                </div>
+                <div class="mt-4">
+                    <div class="section-title">
+                        <i class="bi bi-card-text"></i>
+                        文章描述
+                    </div>
+                    <textarea class="form-control" id="articleDescription" rows="3" placeholder="为文章添加简短的描述，便于推荐展示..."></textarea>
+                </div>
+            </div>
+
+            <div class="step-content" id="step4">
+                <div class="section-title">
+                    <i class="bi bi-check-circle"></i>
+                    发布确认
+                </div>
+                <div class="alert alert-info">
+                    <i class="bi bi-info-circle me-2"></i>
+                    请确认以下信息后点击发布按钮
+                </div>
+                <div class="card">
+                    <div class="card-body">
+                        <h6 class="card-title mb-3">发布预览</h6>
+                        <div id="publishPreview"></div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="action-buttons">
+                <button class="btn-save-draft" id="prevBtn" onclick="prevStep()" style="display: none;">
+                    <i class="bi bi-arrow-left me-2"></i>上一步
+                </button>
+                <button class="btn-publish" id="nextBtn" onclick="nextStep()">
+                    下一步<i class="bi bi-arrow-right ms-2"></i>
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+    let currentStep = 1;
+    const totalSteps = 4;
+    let uploadedFiles = [];
+
+    function updateStepIndicator() {
+        document.querySelectorAll('.step-item').forEach((item, index) => {
+            const step = index + 1;
+            item.classList.remove('active', 'completed');
+            if (step < currentStep) {
+                item.classList.add('completed');
+            } else if (step === currentStep) {
+                item.classList.add('active');
+            }
+        });
+
+        document.querySelectorAll('.step-content').forEach((content, index) => {
+            content.classList.remove('active');
+            if (index + 1 === currentStep) {
+                content.classList.add('active');
+            }
+        });
+
+        document.getElementById('prevBtn').style.display = currentStep > 1 ? 'flex' : 'none';
+
+        if (currentStep === totalSteps) {
+            document.getElementById('nextBtn').innerHTML = '立即发布<i class="bi bi-rocket-takeoff ms-2"></i>';
+            generatePublishPreview();
+        } else {
+            document.getElementById('nextBtn').innerHTML = '下一步<i class="bi bi-arrow-right ms-2"></i>';
+        }
+    }
+
+    function nextStep() {
+        if (currentStep < totalSteps) {
+            currentStep++;
+            updateStepIndicator();
+        } else {
+            publishArticle();
+        }
+    }
+
+    function prevStep() {
+        if (currentStep > 1) {
+            currentStep--;
+            updateStepIndicator();
+        }
+    }
+
+    const uploadZone = document.getElementById('uploadZone');
+    const fileInput = document.getElementById('fileInput');
+
+    uploadZone.addEventListener('click', () => fileInput.click());
+
+    uploadZone.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        uploadZone.classList.add('dragover');
+    });
+
+    uploadZone.addEventListener('dragleave', () => {
+        uploadZone.classList.remove('dragover');
+    });
+
+    uploadZone.addEventListener('drop', (e) => {
+        e.preventDefault();
+        uploadZone.classList.remove('dragover');
+        handleFiles(e.dataTransfer.files);
+    });
+
+    fileInput.addEventListener('change', (e) => {
+        handleFiles(e.target.files);
+    });
+
+    function handleFiles(files) {
+        Array.from(files).forEach(file => {
+            const fileData = {
+                id: Date.now() + Math.random(),
+                file: file,
+                name: file.name,
+                size: file.size,
+                type: getFileType(file.name),
+                status: 'pending',
+                progress: 0,
+                ossUrl: ''
+            };
+            uploadedFiles.push(fileData);
+            renderFileItem(fileData);
+            uploadToOSS(fileData);
+        });
+    }
+
+    function getFileType(filename) {
+        const ext = filename.split('.').pop().toLowerCase();
+        if (['jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp'].includes(ext)) return 'image';
+        if (['mp4', 'mov', 'avi', 'mkv', 'webm'].includes(ext)) return 'video';
+        if (['md', 'markdown'].includes(ext)) return 'markdown';
+        return 'other';
+    }
+
+    function getFileIcon(type) {
+        const icons = {
+            image: '<i class="bi bi-image"></i>',
+            video: '<i class="bi bi-camera-video"></i>',
+            markdown: '<i class="bi bi-file-earmark-code"></i>'
+        };
+        return icons[type] || '<i class="bi bi-file-earmark"></i>';
+    }
+
+    function formatFileSize(bytes) {
+        if (bytes < 1024) return bytes + ' B';
+        if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+        return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
+    }
+
+    function renderFileItem(fileData) {
+        const fileList = document.getElementById('fileList');
+        const fileItem = document.createElement('div');
+        fileItem.className = `file-item ${fileData.status}`;
+        fileItem.id = `file-${fileData.id}`;
+        fileItem.innerHTML = `
+                <div class="file-icon ${fileData.type}">${getFileIcon(fileData.type)}</div>
+                <div class="file-info">
+                    <div class="file-name">${fileData.name}</div>
+                    <div class="file-size">${formatFileSize(fileData.size)}</div>
+                    <div class="file-progress">
+                        <div class="file-progress-bar" style="width: ${fileData.progress}%"></div>
+                    </div>
+                </div>
+                <span class="file-status ${fileData.status}">${getStatusText(fileData.status)}</span>
+            `;
+        fileList.appendChild(fileItem);
+    }
+
+    function getStatusText(status) {
+        const texts = {
+            pending: '等待上传',
+            uploading: '上传中',
+            success: '上传成功',
+            error: '上传失败'
+        };
+        return texts[status] || status;
+    }
+
+    async function uploadToOSS(fileData) {
+        const fileItem = document.getElementById(`file-${fileData.id}`);
+        fileData.status = 'uploading';
+        updateFileStatus(fileData.id, 'uploading');
+
+        try {
+            const presignResponse = await fetch('/api/v1/oss/presign', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    filename: fileData.name,
+                    contentType: fileData.file.type
+                })
+            });
+
+            const presignData = await presignResponse.json();
+            const { uploadUrl, fileUrl } = presignData.data;
+
+            const xhr = new XMLHttpRequest();
+            xhr.open('PUT', uploadUrl, true);
+            xhr.setRequestHeader('Content-Type', fileData.file.type);
+
+            xhr.upload.addEventListener('progress', (e) => {
+                if (e.lengthComputable) {
+                    fileData.progress = Math.round((e.loaded / e.total) * 100);
+                    const progressBar = fileItem.querySelector('.file-progress-bar');
+                    progressBar.style.width = fileData.progress + '%';
+                }
+            });
+
+            xhr.onload = () => {
+                if (xhr.status === 200) {
+                    fileData.status = 'success';
+                    fileData.ossUrl = fileUrl;
+                    updateFileStatus(fileData.id, 'success');
+                    showPresignedUrl(fileData.id, fileUrl);
+                } else {
+                    fileData.status = 'error';
+                    updateFileStatus(fileData.id, 'error');
+                }
+            };
+
+            xhr.onerror = () => {
+                fileData.status = 'error';
+                updateFileStatus(fileData.id, 'error');
+            };
+
+            xhr.send(fileData.file);
+
+        } catch (error) {
+            console.error('Upload error:', error);
+            fileData.status = 'error';
+            updateFileStatus(fileData.id, 'error');
+        }
+    }
+
+    function updateFileStatus(fileId, status) {
+        const fileItem = document.getElementById(`file-${fileId}`);
+        if (fileItem) {
+            const statusSpan = fileItem.querySelector('.file-status');
+            statusSpan.className = `file-status ${status}`;
+            statusSpan.textContent = getStatusText(status);
+        }
+    }
+
+    function showPresignedUrl(fileId, url) {
+        const fileItem = document.getElementById(`file-${fileId}`);
+        let urlBox = fileItem.querySelector('.presigned-url-box');
+        if (!urlBox) {
+            urlBox = document.createElement('div');
+            urlBox.className = 'presigned-url-box';
+            urlBox.innerHTML = `
+                    <div class="url-label">OSS 存储地址：</div>
+                    <div class="url-value">${url}</div>
+                `;
+            fileItem.appendChild(urlBox);
+        }
+        urlBox.classList.add('show');
+    }
+
+    async function generateAISummary() {
+        const content = document.getElementById('editorContent').value;
+        if (!content || content.trim().length < 10) {
+            alert('请先在编辑区域输入足够的文章内容');
+            return;
+        }
+
+        const btn = document.getElementById('generateSummary');
+        btn.disabled = true;
+        btn.innerHTML = '<i class="bi bi-hourglass-split"></i> AI 生成中...';
+
+        try {
+            const response = await fetch('/api/v1/ai/description', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ content: content })
+            });
+
+            const result = await response.json();
+
+            if (result.code === 200) {
+                document.getElementById('summaryContent').innerHTML = result.data.description;
+                document.getElementById('articleDescription').value = result.data.description;
+            } else {
+                document.getElementById('summaryContent').innerHTML = 'AI 生成失败，请重试';
+            }
+        } catch (error) {
+            console.error('AI generation error:', error);
+            document.getElementById('summaryContent').innerHTML = 'AI 生成失败，请重试';
+        } finally {
+            btn.disabled = false;
+            btn.innerHTML = '<i class="bi bi-magic"></i> 一键生成摘要';
+        }
+    }
+
+    function generatePublishPreview() {
+        const title = document.getElementById('articleTitle').value || '未命名文章';
+        const description = document.getElementById('articleDescription').value || '暂无描述';
+        const files = uploadedFiles.filter(f => f.status === 'success');
+
+        let filesHtml = files.length > 0
+            ? files.map(f => `<span class="badge bg-secondary me-1">${f.name}</span>`).join('')
+            : '<span class="text-muted">暂无附件</span>';
+
+        document.getElementById('publishPreview').innerHTML = `
+                <div class="mb-2"><strong>标题：</strong>${title}</div>
+                <div class="mb-2"><strong>描述：</strong>${description}</div>
+                <div class="mb-2"><strong>附件：</strong>${filesHtml}</div>
+                <div class="mb-2"><strong>附件数量：</strong>${files.length} 个</div>
+            `;
+    }
+
+    async function publishArticle() {
+        const title = document.getElementById('articleTitle').value;
+        if (!title) {
+            alert('请输入文章标题');
+            return;
+        }
+
+        const successFiles = uploadedFiles.filter(f => f.status === 'success');
+
+        const publishData = {
+            title: title,
+            content: document.getElementById('editorContent').value,
+            description: document.getElementById('articleDescription').value,
+            attachments: successFiles.map(f => ({
+                url: f.ossUrl,
+                type: f.type,
+                name: f.name
+            }))
+        };
+
+        console.log('Publishing:', publishData);
+        alert('发布成功！');
+    }
+</script>
+</body>
+</html>

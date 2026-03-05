@@ -1,0 +1,15 @@
+### 忽略我的隐私配置 ###
+src/main/resources/application-dev.yaml
+.idea
+### 这是 Maven 编译后生成的“成品”目录（里面有 .class 文件、.jar 包等）。
+**/target/
+### 这也是 IDEA 的模块配置文件。 #为什么要忽视：同上，属于私人环境配置，跟代码逻辑无关。
+*.iml
+.idea/
+*.iws
+*.ipr
+out/
+### 这是 Java 编译后的字节码文件（计算机读的）。
+*.class
+
+/src/main/resources/keys/private.pem

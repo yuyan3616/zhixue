@@ -1,0 +1,997 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>知光 - AI 智能问答</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css" rel="stylesheet">
+    <style>
+        :root {
+            --primary-color: #4f46e5;
+            --primary-light: #818cf8;
+            --text-primary: #1f2937;
+            --text-secondary: #6b7280;
+            --border-color: #e5e7eb;
+            --bg-light: #f9fafb;
+            --bg-chat-user: #eef2ff;
+            --bg-chat-ai: white;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            background: var(--bg-light);
+            min-height: 100vh;
+            margin: 0;
+        }
+
+        /* 导航栏 */
+        .navbar {
+            background: white;
+            border-bottom: 1px solid var(--border-color);
+            position: sticky;
+            top: 0;
+            z-index: 100;
+            padding: 12px 0;
+        }
+
+        .navbar-brand {
+            font-weight: 700;
+            color: var(--primary-color) !important;
+            font-size: 1.5rem;
+        }
+
+        .back-btn {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            color: var(--text-secondary);
+            text-decoration: none;
+            font-size: 0.9rem;
+            transition: color 0.2s;
+        }
+
+        .back-btn:hover {
+            color: var(--primary-color);
+        }
+
+        /* 主布局 */
+        .chat-container {
+            display: flex;
+            height: calc(100vh - 60px);
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+
+        /* 左侧文章区域 */
+        .article-panel {
+            width: 40%;
+            border-right: 1px solid var(--border-color);
+            background: white;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        .article-header {
+            padding: 16px 20px;
+            border-bottom: 1px solid var(--border-color);
+            background: var(--bg-light);
+        }
+
+        .article-title {
+            font-size: 1.1rem;
+            font-weight: 600;
+            color: var(--text-primary);
+            margin-bottom: 8px;
+            line-height: 1.4;
+        }
+
+        .article-meta {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            font-size: 0.8rem;
+            color: var(--text-secondary);
+        }
+
+        .article-meta img {
+            width: 24px;
+            height: 24px;
+            border-radius: 50%;
+        }
+
+        .article-content {
+            flex: 1;
+            overflow-y: auto;
+            padding: 20px;
+            line-height: 1.8;
+            color: var(--text-primary);
+            font-size: 0.95rem;
+        }
+
+        .article-content h2 {
+            font-size: 1.2rem;
+            margin: 24px 0 12px;
+            color: var(--text-primary);
+        }
+
+        .article-content p {
+            margin-bottom: 16px;
+        }
+
+        .article-content code {
+            background: #f3f4f6;
+            padding: 2px 6px;
+            border-radius: 4px;
+            font-family: 'Monaco', 'Consolas', monospace;
+            font-size: 0.85rem;
+            color: #d63384;
+        }
+
+        .article-content pre {
+            background: #1f2937;
+            color: #e5e7eb;
+            padding: 16px;
+            border-radius: 8px;
+            overflow-x: auto;
+            margin: 16px 0;
+        }
+
+        .article-content pre code {
+            background: none;
+            padding: 0;
+            color: inherit;
+        }
+
+        /* 右侧问答区域 */
+        .chat-panel {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            background: var(--bg-light);
+        }
+
+        .chat-header {
+            padding: 16px 24px;
+            border-bottom: 1px solid var(--border-color);
+            background: white;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .chat-title {
+            font-weight: 600;
+            color: var(--text-primary);
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .ai-badge {
+            background: linear-gradient(135deg, var(--primary-color), var(--primary-light));
+            color: white;
+            padding: 2px 10px;
+            border-radius: 12px;
+            font-size: 0.75rem;
+            font-weight: 500;
+        }
+
+        .chat-actions {
+            display: flex;
+            gap: 12px;
+        }
+
+        .chat-action-btn {
+            background: none;
+            border: 1px solid var(--border-color);
+            padding: 6px 12px;
+            border-radius: 6px;
+            font-size: 0.85rem;
+            color: var(--text-secondary);
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            transition: all 0.2s;
+        }
+
+        .chat-action-btn:hover {
+            border-color: var(--primary-color);
+            color: var(--primary-color);
+        }
+
+        /* 聊天消息区域 */
+        .chat-messages {
+            flex: 1;
+            overflow-y: auto;
+            padding: 24px;
+        }
+
+        .message {
+            display: flex;
+            gap: 12px;
+            margin-bottom: 24px;
+            animation: fadeIn 0.3s ease;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .message.user {
+            flex-direction: row-reverse;
+        }
+
+        .message-avatar {
+            width: 36px;
+            height: 36px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+        }
+
+        .message.user .message-avatar {
+            background: var(--primary-color);
+            color: white;
+        }
+
+        .message.ai .message-avatar {
+            background: linear-gradient(135deg, #10b981, #34d399);
+            color: white;
+        }
+
+        .message-content {
+            max-width: 70%;
+        }
+
+        .message.user .message-content {
+            background: var(--primary-color);
+            color: white;
+            padding: 12px 16px;
+            border-radius: 16px 16px 4px 16px;
+        }
+
+        .message.ai .message-content {
+            background: white;
+            border: 1px solid var(--border-color);
+            padding: 16px;
+            border-radius: 16px 16px 16px 4px;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+        }
+
+        .message-text {
+            line-height: 1.6;
+            white-space: pre-wrap;
+        }
+
+        .message-text code {
+            background: rgba(0, 0, 0, 0.1);
+            padding: 2px 6px;
+            border-radius: 4px;
+            font-family: 'Monaco', 'Consolas', monospace;
+            font-size: 0.85rem;
+        }
+
+        .message.user .message-text code {
+            background: rgba(255, 255, 255, 0.2);
+        }
+
+        /* 引用来源 */
+        .reference-section {
+            margin-top: 16px;
+            padding-top: 12px;
+            border-top: 1px solid var(--border-color);
+        }
+
+        .reference-title {
+            font-size: 0.8rem;
+            color: var(--text-secondary);
+            margin-bottom: 8px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .reference-item {
+            display: flex;
+            align-items: flex-start;
+            gap: 8px;
+            padding: 8px;
+            background: var(--bg-light);
+            border-radius: 6px;
+            margin-bottom: 6px;
+            cursor: pointer;
+            transition: all 0.2s;
+            font-size: 0.85rem;
+        }
+
+        .reference-item:hover {
+            background: #eef2ff;
+        }
+
+        .reference-item.active {
+            background: #eef2ff;
+            border-left: 3px solid var(--primary-color);
+        }
+
+        .reference-index {
+            color: var(--primary-color);
+            font-weight: 600;
+            flex-shrink: 0;
+        }
+
+        .reference-text {
+            color: var(--text-secondary);
+            line-height: 1.4;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            display: -webkit-box;
+            -webkit-line-clamp: 2;
+            -webkit-box-orient: vertical;
+        }
+
+        /* 相关知识块 */
+        .knowledge-chunks {
+            margin-top: 12px;
+        }
+
+        .chunk-item {
+            padding: 10px;
+            background: #f8fafc;
+            border-radius: 6px;
+            margin-bottom: 8px;
+            border-left: 3px solid #cbd5e1;
+        }
+
+        .chunk-title {
+            font-size: 0.8rem;
+            font-weight: 600;
+            color: var(--text-primary);
+            margin-bottom: 4px;
+        }
+
+        .chunk-content {
+            font-size: 0.8rem;
+            color: var(--text-secondary);
+            line-height: 1.5;
+        }
+
+        .chunk-score {
+            font-size: 0.7rem;
+            color: #10b981;
+            margin-top: 4px;
+        }
+
+        /* 输入区域 */
+        .chat-input-area {
+            padding: 16px 24px;
+            background: white;
+            border-top: 1px solid var(--border-color);
+        }
+
+        .input-container {
+            display: flex;
+            align-items: flex-end;
+            gap: 12px;
+            background: var(--bg-light);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            padding: 8px 12px;
+            transition: all 0.3s;
+        }
+
+        .input-container:focus-within {
+            border-color: var(--primary-color);
+            box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.1);
+        }
+
+        .chat-textarea {
+            flex: 1;
+            border: none;
+            background: transparent;
+            resize: none;
+            outline: none;
+            font-size: 0.95rem;
+            line-height: 1.5;
+            max-height: 120px;
+            font-family: inherit;
+        }
+
+        .chat-textarea::placeholder {
+            color: var(--text-secondary);
+        }
+
+        .send-btn {
+            background: var(--primary-color);
+            color: white;
+            border: none;
+            width: 40px;
+            height: 40px;
+            border-radius: 10px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.2s;
+            flex-shrink: 0;
+        }
+
+        .send-btn:hover {
+            background: #4338ca;
+            transform: scale(1.05);
+        }
+
+        .send-btn:disabled {
+            background: #cbd5e1;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        /* 流式输出动画 */
+        .typing-indicator {
+            display: inline-flex;
+            gap: 4px;
+            padding: 8px 0;
+        }
+
+        .typing-indicator span {
+            width: 6px;
+            height: 6px;
+            background: var(--text-secondary);
+            border-radius: 50%;
+            animation: bounce 1.4s infinite ease-in-out;
+        }
+
+        .typing-indicator span:nth-child(1) { animation-delay: -0.32s; }
+        .typing-indicator span:nth-child(2) { animation-delay: -0.16s; }
+
+        @keyframes bounce {
+            0%, 80%, 100% { transform: scale(0.8); opacity: 0.5; }
+            40% { transform: scale(1); opacity: 1; }
+        }
+
+        /* 加载状态 */
+        .loading-section {
+            padding: 12px;
+            background: #f0fdf4;
+            border-radius: 8px;
+            margin: 12px 0;
+            display: none;
+        }
+
+        .loading-section.show {
+            display: block;
+        }
+
+        .loading-step {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 0.85rem;
+            color: #166534;
+            padding: 4px 0;
+        }
+
+        .loading-step.done {
+            color: #15803d;
+        }
+
+        .loading-step.done i {
+            color: #22c55e;
+        }
+
+        .loading-spinner {
+            width: 14px;
+            height: 14px;
+            border: 2px solid #86efac;
+            border-top-color: #22c55e;
+            border-radius: 50%;
+            animation: spin 0.8s linear infinite;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        /* 移动端适配 */
+        @media (max-width: 992px) {
+            .article-panel {
+                display: none;
+            }
+
+            .chat-panel {
+                width: 100%;
+            }
+        }
+
+        @media (max-width: 576px) {
+            .message-content {
+                max-width: 85%;
+            }
+
+            .chat-messages {
+                padding: 16px;
+            }
+
+            .chat-input-area {
+                padding: 12px;
+            }
+        }
+
+        /* 提示信息 */
+        .tip-box {
+            background: #fef3c7;
+            border: 1px solid #fcd34d;
+            border-radius: 8px;
+            padding: 12px 16px;
+            margin-bottom: 16px;
+            font-size: 0.85rem;
+            color: #92400e;
+            display: flex;
+            align-items: flex-start;
+            gap: 10px;
+        }
+
+        .tip-box i {
+            margin-top: 2px;
+        }
+
+        /* 空状态 */
+        .empty-chat {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100%;
+            color: var(--text-secondary);
+            text-align: center;
+            padding: 40px;
+        }
+
+        .empty-chat i {
+            font-size: 4rem;
+            margin-bottom: 16px;
+            opacity: 0.3;
+        }
+
+        .empty-chat h3 {
+            font-size: 1.2rem;
+            color: var(--text-primary);
+            margin-bottom: 8px;
+        }
+
+        .suggest-questions {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            justify-content: center;
+            margin-top: 20px;
+        }
+
+        .suggest-question {
+            background: white;
+            border: 1px solid var(--border-color);
+            padding: 8px 16px;
+            border-radius: 20px;
+            font-size: 0.85rem;
+            color: var(--text-secondary);
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .suggest-question:hover {
+            border-color: var(--primary-color);
+            color: var(--primary-color);
+            background: #eef2ff;
+        }
+    </style>
+</head>
+<body>
+<!-- 导航栏 -->
+<nav class="navbar">
+    <div class="container-fluid px-4">
+        <div class="d-flex align-items-center justify-content-between w-100">
+            <div class="d-flex align-items-center gap-3">
+                <a href="#" class="back-btn">
+                    <i class="bi bi-arrow-left"></i>
+                    <span>返回</span>
+                </a>
+                <span class="text-secondary">|</span>
+                <a class="navbar-brand" href="#">
+                    <i class="bi bi-lightbulb-fill"></i> 知光
+                </a>
+            </div>
+            <div class="d-flex align-items-center gap-3">
+                <img src="https://api.dicebear.com/7.x/avataaars/svg?seed=user123"
+                     class="rounded-circle" width="32" height="32" alt="头像">
+            </div>
+        </div>
+    </div>
+</nav>
+
+<!-- 主内容区 -->
+<div class="chat-container">
+    <!-- 左侧文章区域 -->
+    <div class="article-panel">
+        <div class="article-header">
+            <h1 class="article-title">Spring Boot 3.0 核心特性深度解析</h1>
+            <div class="article-meta">
+                <img src="https://api.dicebear.com/7.x/avataaars/svg?seed=tech" alt="作者">
+                <span>技术捕手</span>
+                <span>·</span>
+                <span>2024-01-15</span>
+                <span>·</span>
+                <span><i class="bi bi-eye"></i> 1,523</span>
+            </div>
+        </div>
+        <div class="article-content">
+            <h2>一、虚拟线程（Virtual Threads）</h2>
+            <p>Spring Boot 3.0 正式引入了对虚拟线程的支持，这是 Java 21 最重要的特性之一。虚拟线程由 JDK 引入，能够显著简化并发编程，提高应用程序的吞吐量。</p>
+            <p>与传统的平台线程不同，虚拟线程是轻量级的，不需要为每个任务分配独立的 OS 线程。这意味着你可以创建数百万个虚拟线程，而不会耗尽系统资源。</p>
+
+            <h2>二、GraalVM 原生支持</h2>
+            <p>Spring Boot 3.0 提供了对 GraalVM 原生镜像的完整支持。通过将应用程序编译为原生可执行文件，可以显著减少启动时间和内存占用。</p>
+            <p>原生镜像的主要优势包括：</p>
+            <ul>
+                <li>极快的启动速度（通常在毫秒级别）</li>
+                <li>更低的内存占用</li>
+                <li>无需 JVM 运行时</li>
+            </ul>
+
+            <h2>三、可观测性增强</h2>
+            <p>Spring Boot 3.0 全面拥抱 OpenTelemetry 标准，提供了更好的可观测性支持。通过 Micrometer 和 OpenTelemetry 的集成，可以轻松追踪应用程序的指标和分布式追踪信息。</p>
+
+            <h2>四、Prometheus 指标集成</h2>
+            <p>内置对 Prometheus 的支持，可以直接暴露 <code>/actuator/prometheus</code> 端点用于指标收集。</p>
+            <pre><code>management:
+  endpoints:
+    web:
+      exposure:
+        include: health,metrics,prometheus
+  metrics:
+    export:
+      prometheus:
+        enabled: true</code></pre>
+
+            <h2>五、RSocket 支持</h2>
+            <p>Spring Boot 3.0 增强了对 RSocket 的支持，提供了更好的响应式消息传递能力。RSocket 是一种二进制协议，支持多种交互模式。</p>
+        </div>
+    </div>
+
+    <!-- 右侧问答区域 -->
+    <div class="chat-panel">
+        <div class="chat-header">
+            <div class="chat-title">
+                <i class="bi bi-robot"></i>
+                AI 智能问答
+                <span class="ai-badge">RAG</span>
+            </div>
+            <div class="chat-actions">
+                <button class="chat-action-btn" onclick="clearChat()">
+                    <i class="bi bi-trash"></i> 清空对话
+                </button>
+                <button class="chat-action-btn" onclick="exportChat()">
+                    <i class="bi bi-download"></i> 导出
+                </button>
+            </div>
+        </div>
+
+        <!-- 聊天消息 -->
+        <div class="chat-messages" id="chatMessages">
+            <!-- 空状态 -->
+            <div class="empty-chat" id="emptyChat">
+                <i class="bi bi-chat-square-quote"></i>
+                <h3>有什么可以帮助你的？</h3>
+                <p>基于当前文章内容，我可以回答你的问题</p>
+                <div class="suggest-questions">
+                    <div class="suggest-question" onclick="sendQuestion('Spring Boot 3.0有哪些新特性？')">Spring Boot 3.0有哪些新特性？</div>
+                    <div class="suggest-question" onclick="sendQuestion('虚拟线程是什么？')">虚拟线程是什么？</div>
+                    <div class="suggest-question" onclick="sendQuestion('GraalVM原生支持有什么优势？')">GraalVM原生支持有什么优势？</div>
+                    <div class="suggest-question" onclick="sendQuestion('如何配置Prometheus监控？')">如何配置Prometheus监控？</div>
+                </div>
+            </div>
+
+            <!-- 用户问题 -->
+            <div class="message user" style="display: none;" id="userMessage">
+                <div class="message-avatar">
+                    <i class="bi bi-person"></i>
+                </div>
+                <div class="message-content">
+                    <div class="message-text"></div>
+                </div>
+            </div>
+
+            <!-- AI 回答 -->
+            <div class="message ai" style="display: none;" id="aiMessage">
+                <div class="message-avatar">
+                    <i class="bi bi-stars"></i>
+                </div>
+                <div class="message-content">
+                    <!-- 加载状态 -->
+                    <div class="loading-section" id="loadingSection">
+                        <div class="loading-step" id="step1">
+                            <div class="loading-spinner"></div>
+                            <span>正在检查索引...</span>
+                        </div>
+                        <div class="loading-step" id="step2">
+                            <div class="loading-spinner"></div>
+                            <span>正在向量检索...</span>
+                        </div>
+                        <div class="loading-step" id="step3">
+                            <div class="loading-spinner"></div>
+                            <span>正在构造 Prompt...</span>
+                        </div>
+                        <div class="loading-step" id="step4">
+                            <div class="loading-spinner"></div>
+                            <span>AI 正在生成回答...</span>
+                        </div>
+                    </div>
+
+                    <div class="message-text" id="aiText"></div>
+
+                    <!-- 引用来源 -->
+                    <div class="reference-section" id="referenceSection" style="display: none;">
+                        <div class="reference-title">
+                            <i class="bi bi-link-45deg"></i> 参考来源
+                        </div>
+                        <div id="referenceList"></div>
+                    </div>
+
+                    <!-- 知识块 -->
+                    <div class="knowledge-chunks" id="knowledgeChunks" style="display: none;">
+                        <div class="reference-title">
+                            <i class="bi bi-layers"></i> 相关知识块
+                        </div>
+                        <div id="chunksList"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 输入区域 -->
+        <div class="chat-input-area">
+            <div class="input-container">
+                <textarea
+                        class="chat-textarea"
+                        id="questionInput"
+                        placeholder="输入你的问题，按 Enter 发送..."
+                        rows="1"
+                        onkeydown="handleKeyDown(event)"
+                ></textarea>
+                <button class="send-btn" id="sendBtn" onclick="sendMessage()">
+                    <i class="bi bi-send"></i>
+                </button>
+            </div>
+            <div class="tip-box mt-2">
+                <i class="bi bi-info-circle"></i>
+                <span>基于当前文章内容回答，点击引用可跳转到相关段落</span>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    const questionInput = document.getElementById('questionInput');
+    const sendBtn = document.getElementById('sendBtn');
+    const chatMessages = document.getElementById('chatMessages');
+    const emptyChat = document.getElementById('emptyChat');
+    const userMessage = document.getElementById('userMessage');
+    const aiMessage = document.getElementById('aiMessage');
+    const aiText = document.getElementById('aiText');
+    const loadingSection = document.getElementById('loadingSection');
+    const referenceSection = document.getElementById('referenceSection');
+    const referenceList = document.getElementById('referenceList');
+    const knowledgeChunks = document.getElementById('knowledgeChunks');
+    const chunksList = document.getElementById('chunksList');
+
+    // 自动调整输入框高度
+    questionInput.addEventListener('input', function() {
+        this.style.height = 'auto';
+        this.style.height = Math.min(this.scrollHeight, 120) + 'px';
+    });
+
+    // 处理回车发送
+    function handleKeyDown(e) {
+        if (e.key === 'Enter' && !e.shiftKey) {
+            e.preventDefault();
+            sendMessage();
+        }
+    }
+
+    // 发送消息
+    function sendMessage() {
+        const question = questionInput.value.trim();
+        if (!question) return;
+        sendQuestion(question);
+    }
+
+    // 发送问题
+    function sendQuestion(question) {
+        // 隐藏空状态
+        emptyChat.style.display = 'none';
+
+        // 显示用户消息
+        userMessage.querySelector('.message-text').textContent = question;
+        userMessage.style.display = 'flex';
+
+        // 清空输入框
+        questionInput.value = '';
+        questionInput.style.height = 'auto';
+
+        // 显示 AI 消息
+        aiMessage.style.display = 'flex';
+        aiText.innerHTML = '';
+        referenceSection.style.display = 'none';
+        knowledgeChunks.style.display = 'none';
+        loadingSection.classList.add('show');
+
+        // 滚动到底部
+        scrollToBottom();
+
+        // 模拟流式输出
+        simulateStreamingAnswer(question);
+    }
+
+    // 模拟流式输出
+    function simulateStreamingAnswer(question) {
+        // 步骤 1: 检查索引
+        updateLoadingStep('step1', true);
+
+        setTimeout(() => {
+            // 步骤 2: 向量检索
+            updateLoadingStep('step2', true);
+
+            setTimeout(() => {
+                // 步骤 3: 构造 Prompt
+                updateLoadingStep('step3', true);
+
+                setTimeout(() => {
+                    // 步骤 4: AI 生成
+                    updateLoadingStep('step4', true);
+
+                    // 模拟回答内容
+                    const answer = `Spring Boot 3.0 引入了多项重大新特性，以下是主要亮点：
+
+**1. 虚拟线程（Virtual Threads）**
+Spring Boot 3.0 正式支持 Java 21 的虚拟线程特性。虚拟线程是轻量级线程，可以显著提高并发处理能力。传统线程每个需要约 1MB 内存，而虚拟线程只需要几KB。
+
+**2. GraalVM 原生支持**
+通过 GraalVM 可以将 Spring Boot 应用编译为原生可执行文件，实现毫秒级启动和极低内存占用。
+
+**3. 可观测性增强**
+全面拥抱 OpenTelemetry 标准，提供更好的指标和追踪支持。
+
+**4. 现代化依赖**
+升级到 Spring Framework 6 和 Jakarta EE 9+，使用更新的 Java 标准。`;
+
+                    // 流式输出文字
+                    let index = 0;
+                    const streamInterval = setInterval(() => {
+                        if (index < answer.length) {
+                            aiText.textContent += answer.charAt(index);
+                            index++;
+                            scrollToBottom();
+                        } else {
+                            clearInterval(streamInterval);
+                            // 显示引用和知识块
+                            showReferences();
+                            // 隐藏加载状态
+                            loadingSection.classList.remove('show');
+                        }
+                    }, 30);
+
+                }, 600);
+            }, 400);
+        }, 500);
+    }
+
+    // 更新加载步骤状态
+    function updateLoadingStep(stepId, done) {
+        const step = document.getElementById(stepId);
+        if (done) {
+            step.classList.add('done');
+            step.innerHTML = `<i class="bi bi-check-circle-fill"></i><span>${step.querySelector('span').textContent}</span>`;
+        }
+    }
+
+    // 显示引用来源
+    function showReferences() {
+        referenceSection.style.display = 'block';
+        knowledgeChunks.style.display = 'block';
+
+        // 渲染引用
+        referenceList.innerHTML = `
+            <div class="reference-item" onclick="scrollToArticleSection(0)">
+                <span class="reference-index">[1]</span>
+                <span class="reference-text">虚拟线程（Virtual Threads）- Spring Boot 3.0 正式引入了对虚拟线程的支持...</span>
+            </div>
+            <div class="reference-item" onclick="scrollToArticleSection(1)">
+                <span class="reference-index">[2]</span>
+                <span class="reference-text">GraalVM 原生支持 - Spring Boot 3.0 提供了对 GraalVM 原生镜像的完整支持...</span>
+            </div>
+            <div class="reference-item" onclick="scrollToArticleSection(2)">
+                <span class="reference-index">[3]</span>
+                <span class="reference-text">可观测性增强 - Spring Boot 3.0 全面拥抱 OpenTelemetry 标准...</span>
+            </div>
+        `;
+
+        // 渲染知识块
+        chunksList.innerHTML = `
+            <div class="chunk-item">
+                <div class="chunk-title">知识块 #1: 虚拟线程</div>
+                <div class="chunk-content">虚拟线程是 Java 21 引入的轻量级线程，不需要为每个任务分配独立的 OS 线程...</div>
+                <div class="chunk-score">相似度: 0.92</div>
+            </div>
+            <div class="chunk-item">
+                <div class="chunk-title">知识块 #2: GraalVM</div>
+                <div class="chunk-content">GraalVM 原生镜像可以显著减少启动时间和内存占用...</div>
+                <div class="chunk-score">相似度: 0.87</div>
+            </div>
+            <div class="chunk-item">
+                <div class="chunk-title">知识块 #3: 可观测性</div>
+                <div class="chunk-content">OpenTelemetry 提供了标准化的指标、日志和追踪方案...</div>
+                <div class="chunk-score">相似度: 0.81</div>
+            </div>
+        `;
+    }
+
+    // 滚动到文章对应章节
+    function scrollToArticleSection(index) {
+        const articleContent = document.querySelector('.article-content');
+        const headings = articleContent.querySelectorAll('h2');
+        if (headings[index]) {
+            headings[index].scrollIntoView({ behavior: 'smooth', block: 'center' });
+            // 高亮效果
+            headings[index].style.color = 'var(--primary-color)';
+            setTimeout(() => {
+                headings[index].style.color = '';
+            }, 2000);
+        }
+    }
+
+    // 滚动到底部
+    function scrollToBottom() {
+        chatMessages.scrollTop = chatMessages.scrollHeight;
+    }
+
+    // 清空对话
+    function clearChat() {
+        userMessage.style.display = 'none';
+        aiMessage.style.display = 'none';
+        emptyChat.style.display = 'flex';
+        loadingSection.classList.remove('show');
+
+        // 重置加载步骤
+        ['step1', 'step2', 'step3', 'step4'].forEach(id => {
+            const step = document.getElementById(id);
+            step.classList.remove('done');
+            step.innerHTML = `<div class="loading-spinner"></div><span>${getStepText(id)}</span>`;
+        });
+    }
+
+    function getStepText(id) {
+        const texts = {
+            'step1': '正在检查索引...',
+            'step2': '正在向量检索...',
+            'step3': '正在构造 Prompt...',
+            'step4': 'AI 正在生成回答...'
+        };
+        return texts[id];
+    }
+
+    // 导出对话
+    function exportChat() {
+        alert('导出功能开发中...');
+    }
+</script>
+
+</body>
+</html>
